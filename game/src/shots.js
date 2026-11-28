@@ -161,6 +161,20 @@ export function stageShot(name, world, memoryBox) {
     memory.loop = 1;
     world.resetLoop();
     for (let i = 0; i < START_SECONDS / STEP; i += 1) world.step(STEP, { mx: 0, my: 0 }, memory);
+    // v5: the title panel covers the centre, so frame the two leads where the
+    // panel does not reach — Saffron left, Holt right — so the title shot
+    // shows real figures, not a dimmed empty field.
+    world.state.player.x = 170;
+    world.state.player.y = 360;
+    world.state.player.dirX = 1;
+    world.state.player.dirY = 0;
+    world.state.farmer.x = 1110;
+    world.state.farmer.y = 360;
+    world.state.farmer.angle = Math.PI;
+    world.state.farmer.state = 'PATROL';
+    world.state.dog.x = 1110;
+    world.state.dog.y = 500;
+    world.state.dog.angle = Math.PI;
     return { screen: SCREEN_TITLE, best: 0 };
   }
   if (name === 'end') {
@@ -211,7 +225,7 @@ export function stageShot(name, world, memoryBox) {
   world.state.bannerT = 2.2;
   world.state.closeStreak = 3;
   world.state.farmer.x = Math.max(20, world.state.player.x - 120);
-  world.state.farmer.y = Math.max(80, world.state.player.y - 90);
+  world.state.farmer.y = Math.max(80, world.state.player.y - 150);
   world.state.farmer.state = 'CHASING';
   world.state.farmer.suspicion = 88;
   world.state.farmer.angle = Math.atan2(
