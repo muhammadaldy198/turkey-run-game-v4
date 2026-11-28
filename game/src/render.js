@@ -100,6 +100,31 @@ export function createRenderer(canvas) {
       context.lineTo(zone.x0, FIELD.height);
       context.stroke();
     }
+    // Deterministic ground texture (pure function of the index, so the frame is
+    // identical every run): dirt speckles and grass tufts break the flat brown
+    // that collapsed into mush at 300px in v4.
+    for (let i = 0; i < 260; i += 1) {
+      const hx = (i * 7919 + 131) % 1280;
+      const hy = (i * 104729 + 57) % 720;
+      const hz = (i * 31) % 3;
+      if (hz === 0) {
+        context.fillStyle = 'rgba(23, 18, 7, 0.20)';
+        context.beginPath();
+        context.arc(hx, hy, 3, 0, Math.PI * 2);
+        context.fill();
+      } else if (hz === 1) {
+        context.strokeStyle = 'rgba(60, 90, 30, 0.55)';
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(hx - 4, hy);
+        context.lineTo(hx, hy - 7);
+        context.lineTo(hx + 4, hy);
+        context.stroke();
+      } else {
+        context.fillStyle = 'rgba(255, 220, 120, 0.16)';
+        context.fillRect(hx, hy, 5, 2);
+      }
+    }
   }
 
   function drawChalk(state, memory) {
@@ -151,11 +176,14 @@ export function createRenderer(canvas) {
     for (const spot of HIDES) {
       const watched = memory.watched.has(spot.id);
       if (spot.kind === 'hay') {
+        // v5: layered straw stack with stroke texture, bigger than v4's flat
+        // triangle; a WATCHED stack gets a red dashed ring + a dark-backed
+        // red label so the learning system reads at 300px.
         context.fillStyle = PALETTE.hayDark;
         context.beginPath();
-        context.moveTo(spot.x - spot.r, spot.y + spot.r * 0.7);
-        context.lineTo(spot.x, spot.y - spot.r);
-        context.lineTo(spot.x + spot.r, spot.y + spot.r * 0.7);
+        context.moveTo(spot.x - spot.r - 8, spot.y + spot.r * 0.7);
+        context.lineTo(spot.x, spot.y - spot.r - 6);
+        context.lineTo(spot.x + spot.r + 8, spot.y + spot.r * 0.7);
         context.closePath();
         context.fill();
         context.fillStyle = PALETTE.hay;
@@ -165,6 +193,14 @@ export function createRenderer(canvas) {
         context.lineTo(spot.x + spot.r * 0.7, spot.y + spot.r * 0.5);
         context.closePath();
         context.fill();
+        context.strokeStyle = '#a8843f';
+        context.lineWidth = 2;
+        for (let i = -2; i <= 2; i += 1) {
+          context.beginPath();
+          context.moveTo(spot.x + i * 10, spot.y - spot.r * 0.6);
+          context.lineTo(spot.x + i * 12, spot.y + spot.r * 0.4);
+          context.stroke();
+        }
       } else {
         context.fillStyle = PALETTE.bush;
         context.beginPath();
@@ -174,18 +210,22 @@ export function createRenderer(canvas) {
         context.beginPath();
         context.arc(spot.x - 8, spot.y - 8, spot.r * 0.55, 0, Math.PI * 2);
         context.fill();
+        context.fillStyle = '#7fae4e';
+        context.beginPath();
+        context.arc(spot.x + 9, spot.y - 4, spot.r * 0.4, 0, Math.PI * 2);
+        context.fill();
       }
       text(spot.id, spot.x, spot.y + spot.r + 16, 13, PALETTE.text, 'center');
       if (watched) {
-        text('✕ WATCHED', spot.x, spot.y - spot.r - 8, 14, PALETTE.red, 'center');
         context.strokeStyle = PALETTE.red;
+        context.setLineDash([6, 5]);
         context.lineWidth = 3;
         context.beginPath();
-        context.moveTo(spot.x - 10, spot.y - spot.r - 26);
-        context.lineTo(spot.x + 10, spot.y - spot.r - 6);
-        context.moveTo(spot.x + 10, spot.y - spot.r - 26);
-        context.lineTo(spot.x - 10, spot.y - spot.r - 6);
+        context.arc(spot.x, spot.y, spot.r + 12, 0, Math.PI * 2);
         context.stroke();
+        context.setLineDash([]);
+        box(spot.x - 62, spot.y - spot.r - 34, 124, 22, 'rgba(120, 10, 5, 0.9)');
+        text('✕ WATCHED', spot.x, spot.y - spot.r - 18, 15, '#ffd94a', 'center');
       }
     }
   }
@@ -199,43 +239,130 @@ export function createRenderer(canvas) {
       context.beginPath();
       context.arc(OVEN.x, OVEN.y, OVEN.r + 12 + progress * 14, 0, Math.PI * 2);
       context.stroke();
-      text('OVEN BLAST!', OVEN.x, OVEN.y - OVEN.r - 34, 18, PALETTE.ovenFire, 'center');
+      text('OVEN BLAST!', OVEN.x, OVEN.y - OVEN.r - 44, 18, PALETTE.ovenFire, 'center');
     }
-    context.fillStyle = PALETTE.oven;
-    context.fillRect(OVEN.x - 46, OVEN.y - 40, 92, 80);
+    // v5: a real brick oven, ~150x130px — brick courses, arched door with fire
+    // glowing inside, chimney with smoke, pot on top, temp gauge. v4 was an
+    // orange triangle inside a black box.
+    const ox = OVEN.x;
+    const oy = OVEN.y;
+    context.fillStyle = PALETTE.ovenBrick;
+    context.fillRect(ox - 75, oy - 62, 150, 124);
+    context.strokeStyle = PALETTE.ovenBrickDark;
+    context.lineWidth = 2;
+    for (let ry = -40; ry <= 40; ry += 22) {
+      context.beginPath();
+      context.moveTo(ox - 75, oy + ry);
+      context.lineTo(ox + 75, oy + ry);
+      context.stroke();
+    }
+    for (let bx = -50; bx <= 50; bx += 25) {
+      context.beginPath();
+      context.moveTo(ox + bx, oy - 62);
+      context.lineTo(ox + bx, oy + 62);
+      context.stroke();
+    }
+    // Chimney + smoke puffs.
+    context.fillStyle = PALETTE.ovenBrickDark;
+    context.fillRect(ox + 38, oy - 92, 26, 32);
+    context.fillStyle = 'rgba(232, 226, 210, 0.75)';
+    context.beginPath();
+    context.arc(ox + 51, oy - 102, 8, 0, Math.PI * 2);
+    context.arc(ox + 58, oy - 116, 6, 0, Math.PI * 2);
+    context.fill();
+    // Pot on top.
+    context.fillStyle = '#2b2b2b';
+    context.fillRect(ox - 58, oy - 82, 44, 20);
+    context.fillStyle = '#ff7a1a';
+    context.beginPath();
+    context.arc(ox - 36, oy - 82, 6, Math.PI, 0);
+    context.fill();
+    // Arched door, fire inside.
+    context.fillStyle = PALETTE.ovenDoor;
+    context.beginPath();
+    context.moveTo(ox - 34, oy + 56);
+    context.lineTo(ox - 34, oy + 6);
+    context.arc(ox, oy + 6, 34, Math.PI, 0);
+    context.lineTo(ox + 34, oy + 56);
+    context.closePath();
+    context.fill();
     context.fillStyle = telegraph ? '#ff9a3c' : PALETTE.ovenFire;
     context.beginPath();
-    context.moveTo(OVEN.x - 30, OVEN.y + 26);
-    context.lineTo(OVEN.x, OVEN.y - 22);
-    context.lineTo(OVEN.x + 30, OVEN.y + 26);
+    context.moveTo(ox - 22, oy + 52);
+    context.quadraticCurveTo(ox - 26, oy + 18, ox - 8, oy + 2);
+    context.quadraticCurveTo(ox, oy - 14, ox + 6, oy + 4);
+    context.quadraticCurveTo(ox + 22, oy + 16, ox + 22, oy + 52);
     context.closePath();
     context.fill();
     context.fillStyle = '#ffd94a';
     context.beginPath();
-    context.moveTo(OVEN.x - 14, OVEN.y + 22);
-    context.lineTo(OVEN.x, OVEN.y - 2);
-    context.lineTo(OVEN.x + 14, OVEN.y + 22);
+    context.moveTo(ox - 12, oy + 52);
+    context.lineTo(ox, oy + 22);
+    context.lineTo(ox + 12, oy + 52);
     context.closePath();
     context.fill();
-    text('ROASTING OVEN ' + OVEN.tempF + '°F', OVEN.x, OVEN.y - OVEN.r - 14, 15, PALETTE.text, 'center');
+    // Temp gauge on the door frame.
+    context.fillStyle = '#fff6e8';
+    context.beginPath();
+    context.arc(ox + 52, oy - 40, 12, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#171207';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(ox + 52, oy - 40);
+    context.lineTo(ox + 59, oy - 47);
+    context.stroke();
+    text('ROASTING OVEN ' + OVEN.tempF + '°F', ox, oy - OVEN.r - 24, 15, PALETTE.text, 'center');
   }
 
   function drawKnife(state) {
     const knife = state.knife;
-    const tipX = knife.x + Math.cos(knife.angle) * KNIFE.length;
-    const tipY = knife.y + Math.sin(knife.angle) * KNIFE.length;
-    context.strokeStyle = PALETTE.knife;
-    context.lineWidth = 7;
+    // v5: a real carving knife — wide steel blade with a bright edge, fuller
+    // line and wooden handle with rivets, pivoting on its post. v4 was a
+    // 7px white line with a dot handle.
+    context.save();
+    context.translate(knife.x, knife.y);
+    context.rotate(knife.angle);
+    context.fillStyle = '#3a2418';
+    context.fillRect(-52, -9, 44, 18);
+    context.fillStyle = '#c9a227';
     context.beginPath();
-    context.moveTo(knife.x, knife.y);
-    context.lineTo(tipX, tipY);
-    context.stroke();
-    context.fillStyle = PALETTE.knifeHandle;
-    context.beginPath();
-    context.arc(knife.x, knife.y, 10, 0, Math.PI * 2);
+    context.arc(-44, 0, 3, 0, Math.PI * 2);
+    context.arc(-28, 0, 3, 0, Math.PI * 2);
+    context.arc(-14, 0, 3, 0, Math.PI * 2);
     context.fill();
-    text('CARVING KNIFE!', knife.x, knife.y - 24, 15, PALETTE.text, 'center');
-    text('HOP IT! [SPACE]', knife.x, knife.y + 34, 12, PALETTE.muted, 'center');
+    context.fillStyle = '#d7dde6';
+    context.beginPath();
+    context.moveTo(-8, -11);
+    context.lineTo(KNIFE.length - 18, -11);
+    context.lineTo(KNIFE.length, 0);
+    context.lineTo(KNIFE.length - 18, 11);
+    context.lineTo(-8, 11);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = '#8a94a6';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(0, -4);
+    context.lineTo(KNIFE.length - 30, -4);
+    context.stroke();
+    context.strokeStyle = '#ffffff';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(-8, 9);
+    context.lineTo(KNIFE.length - 20, 9);
+    context.stroke();
+    context.restore();
+    context.fillStyle = '#5d3d1e';
+    context.beginPath();
+    context.arc(knife.x, knife.y, 12, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#c9a227';
+    context.beginPath();
+    context.arc(knife.x, knife.y, 5, 0, Math.PI * 2);
+    context.fill();
+    text('CARVING KNIFE!', knife.x - 110, knife.y - 30, 15, PALETTE.text, 'center');
+    text('HOP IT! [SPACE]', knife.x - 110, knife.y + 40, 12, PALETTE.muted, 'center');
   }
 
   function drawCorn(state) {
@@ -257,16 +384,26 @@ export function createRenderer(canvas) {
   }
 
   function drawGate() {
-    context.fillStyle = '#c9a227';
-    context.fillRect(GATE.x - 30, GATE.y - 44, 10, 88);
-    context.fillRect(GATE.x + 20, GATE.y - 44, 10, 88);
-    context.fillRect(GATE.x - 30, GATE.y - 44, 60, 10);
-    context.fillStyle = 'rgba(255, 217, 74, 0.25)';
+    // v5: golden arch with leafy vines and a sun glow, wider than v4's bare posts.
+    context.fillStyle = 'rgba(255, 217, 74, 0.30)';
     context.beginPath();
-    context.arc(GATE.x, GATE.y, GATE.r + 14, 0, Math.PI * 2);
+    context.arc(GATE.x, GATE.y, GATE.r + 22, 0, Math.PI * 2);
     context.fill();
-    text('GOLDEN WOODS GATE', GATE.x - 8, GATE.y - 54, 14, PALETTE.gold, 'center');
-    text('ESCAPE →', GATE.x - 8, GATE.y + 62, 13, PALETTE.text, 'center');
+    context.fillStyle = '#c9a227';
+    context.fillRect(GATE.x - 36, GATE.y - 52, 12, 104);
+    context.fillRect(GATE.x + 24, GATE.y - 52, 12, 104);
+    context.fillRect(GATE.x - 36, GATE.y - 52, 72, 12);
+    context.beginPath();
+    context.arc(GATE.x, GATE.y - 52, 36, Math.PI, 0);
+    context.fill();
+    context.fillStyle = '#5d7f3a';
+    context.beginPath();
+    context.arc(GATE.x - 30, GATE.y - 30, 8, 0, Math.PI * 2);
+    context.arc(GATE.x + 30, GATE.y - 20, 8, 0, Math.PI * 2);
+    context.arc(GATE.x - 28, GATE.y + 10, 7, 0, Math.PI * 2);
+    context.fill();
+    text('GOLDEN WOODS GATE', GATE.x - 8, GATE.y - 66, 14, PALETTE.gold, 'center');
+    text('ESCAPE →', GATE.x - 8, GATE.y + 70, 13, PALETTE.text, 'center');
   }
 
   function drawTurkey(state) {
@@ -285,38 +422,111 @@ export function createRenderer(canvas) {
       text('HIDDEN — MOVE TO BOLT OUT', p.x, p.y - 34, 13, PALETTE.green, 'center');
       return;
     }
-    const hopLift = p.hopT > 0 ? 10 : 0;
-    const scale = (p.hopT > 0 ? 1.12 : 1) * 1.3;
+    // v5: a real turkey, ~140px long in the 1280 field (~110px in a 1024 shot,
+    // ~33px at 300px thumbnail) — fan tail, scalloped body, wing, head with
+    // beak + wattle + snood, orange legs. v4 was a ~30px brown circle.
+    const hopLift = p.hopT > 0 ? 12 : 0;
+    const scale = (p.hopT > 0 ? 1.12 : 1) * 2.6;
     const squash = p.dashT > 0 ? 1.15 : 1;
     context.save();
     context.translate(p.x, p.y - hopLift);
     context.scale(scale * squash, scale / squash);
     context.rotate(Math.atan2(p.dirY, p.dirX));
-    for (let i = 0; i < 3; i += 1) {
-      context.fillStyle = PALETTE.turkeyTail[i];
+    // Tail fan: five petals fanning behind (-x), each with a gold eye spot.
+    for (let i = -2; i <= 2; i += 1) {
+      const ang = Math.PI + i * 0.42;
+      const tx = Math.cos(ang) * 26;
+      const ty = Math.sin(ang) * 26;
+      context.save();
+      context.translate(tx, ty);
+      context.rotate(ang + Math.PI / 2);
+      context.fillStyle = PALETTE.turkeyTail[Math.abs(i) % 3];
       context.beginPath();
-      context.arc(-14, 0, 20 - i * 4, Math.PI * 0.6, Math.PI * 1.4);
+      context.ellipse(0, 0, 7, 17, 0, 0, Math.PI * 2);
       context.fill();
+      context.fillStyle = PALETTE.turkeyDark;
+      context.beginPath();
+      context.ellipse(0, -9, 4, 6, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = PALETTE.gold;
+      context.beginPath();
+      context.ellipse(0, -9, 2, 3, 0, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
     }
+    // Legs + feet under the body.
+    context.strokeStyle = '#e8912d';
+    context.lineWidth = 3;
+    for (const lx of [-6, 7]) {
+      context.beginPath();
+      context.moveTo(lx, 10);
+      context.lineTo(lx, 17);
+      context.moveTo(lx - 4, 17);
+      context.lineTo(lx, 17);
+      context.lineTo(lx + 4, 17);
+      context.stroke();
+    }
+    // Body with scalloped feather rows.
     context.fillStyle = PALETTE.turkey;
     context.beginPath();
     context.ellipse(0, 0, 18, 13, 0, 0, Math.PI * 2);
     context.fill();
+    context.strokeStyle = PALETTE.turkeyFeather;
+    context.lineWidth = 1.5;
+    for (let row = -1; row <= 1; row += 1) {
+      for (let col = -1; col <= 1; col += 1) {
+        context.beginPath();
+        context.arc(col * 8, row * 6, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+        context.stroke();
+      }
+    }
+    // Wing on the near side, with three feather bars.
+    context.fillStyle = PALETTE.turkeyDark;
+    context.beginPath();
+    context.ellipse(-2, 2, 11, 7, -0.3, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = PALETTE.turkeyTail[2];
+    context.lineWidth = 2;
+    for (let i = 0; i < 3; i += 1) {
+      context.beginPath();
+      context.moveTo(-10 + i * 5, -1);
+      context.lineTo(-8 + i * 5, 6);
+      context.stroke();
+    }
+    // Neck + head: pale blue-white head, orange beak, red snood + wattle, eye.
     context.fillStyle = PALETTE.turkeyHead;
     context.beginPath();
-    context.arc(16, -4, 8, 0, Math.PI * 2);
+    context.arc(16, -8, 8, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = PALETTE.turkeyBeak;
+    context.beginPath();
+    context.moveTo(22, -11);
+    context.lineTo(31, -7);
+    context.lineTo(22, -4);
+    context.closePath();
     context.fill();
     context.fillStyle = PALETTE.wattle;
-    context.fillRect(20, 2, 5, 8);
+    context.fillRect(22, -3, 4, 9);
+    context.beginPath();
+    context.arc(24, -13, 2.5, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#171207';
+    context.beginPath();
+    context.arc(18, -10, 2, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#fff6e8';
+    context.beginPath();
+    context.arc(19, -11, 0.8, 0, Math.PI * 2);
+    context.fill();
     context.restore();
     if (p.invulnerable > 0 && Math.floor(p.invulnerable * 10) % 2 === 0) {
       context.strokeStyle = 'rgba(255, 246, 232, 0.8)';
       context.lineWidth = 2;
       context.beginPath();
-      context.arc(p.x, p.y, 24, 0, Math.PI * 2);
+      context.arc(p.x, p.y, 52, 0, Math.PI * 2);
       context.stroke();
     }
-    text(NAMES.turkey.toUpperCase(), p.x, p.y + 38, 12, PALETTE.text, 'center');
+    text(NAMES.turkey.toUpperCase(), p.x, p.y + 52, 14, PALETTE.text, 'center');
   }
 
   function drawFarmer(state) {
@@ -329,23 +539,89 @@ export function createRenderer(canvas) {
     context.arc(f.x, f.y, FARMER.visionRange, f.angle - FARMER.visionHalfAngle, f.angle + FARMER.visionHalfAngle);
     context.closePath();
     context.fill();
-    context.fillStyle = PALETTE.farmer;
+    // v5: a real farmer, ~110px tall — straw hat, beard, red plaid shirt,
+    // denim overalls, boots, pitchfork in hand. v4 was a blue blob + hat brim.
+    const fx = f.x;
+    const fy = f.y;
+    // Boots + legs.
+    context.fillStyle = '#2b1a10';
+    context.fillRect(fx - 16, fy + 36, 12, 10);
+    context.fillRect(fx + 4, fy + 36, 12, 10);
+    context.fillStyle = PALETTE.farmerPants;
+    context.fillRect(fx - 15, fy + 12, 12, 26);
+    context.fillRect(fx + 3, fy + 12, 12, 26);
+    // Torso: red plaid shirt + denim overall bib.
+    context.fillStyle = PALETTE.farmerShirt;
+    context.fillRect(fx - 22, fy - 20, 44, 34);
+    context.strokeStyle = PALETTE.farmerShirtDark;
+    context.lineWidth = 2;
+    for (const gx of [-11, 0, 11]) {
+      context.beginPath();
+      context.moveTo(fx + gx, fy - 20);
+      context.lineTo(fx + gx, fy + 14);
+      context.stroke();
+    }
     context.beginPath();
-    context.arc(f.x, f.y, FARMER.radius, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = PALETTE.farmerHat;
-    context.fillRect(f.x - 14, f.y - 26, 28, 8);
-    context.fillRect(f.x - 8, f.y - 36, 16, 12);
-    // Pitchfork.
-    context.strokeStyle = '#8a6b3d';
-    context.lineWidth = 3;
-    context.beginPath();
-    context.moveTo(f.x + 18, f.y + 14);
-    context.lineTo(f.x + 30, f.y - 18);
+    context.moveTo(fx - 22, fy - 8);
+    context.lineTo(fx + 22, fy - 8);
+    context.moveTo(fx - 22, fy + 3);
+    context.lineTo(fx + 22, fy + 3);
     context.stroke();
-    text('HOLT', f.x, f.y + 34, 12, PALETTE.text, 'center');
-    if (f.state === 'CHASING' || f.state === 'CORNERING') text('!', f.x, f.y - 46, 30, PALETTE.red, 'center');
-    else if (f.state === 'SUSPICIOUS') text('?', f.x, f.y - 46, 26, PALETTE.gold, 'center');
+    context.fillStyle = '#4a5a7a';
+    context.fillRect(fx - 13, fy - 20, 26, 22);
+    context.fillStyle = '#c9a227';
+    context.beginPath();
+    context.arc(fx, fy - 8, 3, 0, Math.PI * 2);
+    context.fill();
+    // Arms: one down, one gripping the pitchfork.
+    context.strokeStyle = PALETTE.farmerShirt;
+    context.lineWidth = 9;
+    context.beginPath();
+    context.moveTo(fx - 20, fy - 14);
+    context.lineTo(fx - 28, fy + 8);
+    context.moveTo(fx + 20, fy - 14);
+    context.lineTo(fx + 30, fy - 2);
+    context.stroke();
+    // Head: skin, beard, nose, eyes.
+    context.fillStyle = PALETTE.farmerSkin;
+    context.beginPath();
+    context.arc(fx, fy - 32, 14, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#e8e2d2';
+    context.beginPath();
+    context.arc(fx, fy - 22, 10, 0, Math.PI);
+    context.fill();
+    context.fillStyle = '#171207';
+    context.beginPath();
+    context.arc(fx - 5, fy - 34, 1.8, 0, Math.PI * 2);
+    context.arc(fx + 5, fy - 34, 1.8, 0, Math.PI * 2);
+    context.fill();
+    // Straw hat: wide brim + crown + band.
+    context.fillStyle = PALETTE.farmerHat;
+    context.beginPath();
+    context.ellipse(fx, fy - 44, 30, 7, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillRect(fx - 12, fy - 58, 24, 14);
+    context.fillStyle = PALETTE.farmerShirtDark;
+    context.fillRect(fx - 12, fy - 48, 24, 4);
+    // Pitchfork in the right hand.
+    context.strokeStyle = '#8a6b3d';
+    context.lineWidth = 4;
+    context.beginPath();
+    context.moveTo(fx + 32, fy + 22);
+    context.lineTo(fx + 42, fy - 30);
+    context.stroke();
+    context.strokeStyle = '#d7dde6';
+    context.lineWidth = 2;
+    for (const px of [36, 42, 48]) {
+      context.beginPath();
+      context.moveTo(fx + px - 6, fy - 30);
+      context.lineTo(fx + px - 6, fy - 40);
+      context.stroke();
+    }
+    text('HOLT', fx, fy + 60, 14, PALETTE.text, 'center');
+    if (f.state === 'CHASING' || f.state === 'CORNERING') text('!', fx, fy - 68, 32, PALETTE.red, 'center');
+    else if (f.state === 'SUSPICIOUS') text('?', fx, fy - 68, 28, PALETTE.gold, 'center');
     if (f.state === 'SEARCHING') {
       const lk = f.lastKnown;
       context.strokeStyle = PALETTE.red;
@@ -363,14 +639,16 @@ export function createRenderer(canvas) {
   function drawDog(state) {
     const d = state.dog;
     if (d.state === 'ALERT') {
-      context.strokeStyle = 'rgba(122, 200, 255, 0.8)';
+      context.strokeStyle = 'rgba(255, 90, 60, 0.9)';
       context.setLineDash([6, 6]);
-      context.lineWidth = 2;
+      context.lineWidth = 3;
       context.beginPath();
       context.arc(d.x, d.y, DOG.scentRadius, 0, Math.PI * 2);
       context.stroke();
       context.setLineDash([]);
-      text('WOOF!', d.x, d.y - 26, 16, PALETTE.blue, 'center');
+      // Red banner strip behind the bark so ALERT reads at 300px.
+      box(d.x - 34, d.y - 52, 68, 22, 'rgba(180, 30, 20, 0.92)');
+      text('WOOF!', d.x, d.y - 36, 16, '#fff6e8', 'center');
     } else {
       context.strokeStyle = 'rgba(122, 200, 255, 0.35)';
       context.setLineDash([4, 8]);
@@ -380,14 +658,54 @@ export function createRenderer(canvas) {
       context.stroke();
       context.setLineDash([]);
     }
+    // v5: a real dog, ~64px long — body, head with floppy ears, wagging tail,
+    // four legs, red collar. v4 was a 30px brown ellipse.
+    context.save();
+    context.translate(d.x, d.y);
+    context.rotate(d.angle);
+    context.strokeStyle = PALETTE.dog;
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(-22, -4);
+    context.quadraticCurveTo(-32, -16, -26, -20);
+    context.stroke();
     context.fillStyle = PALETTE.dog;
     context.beginPath();
-    context.ellipse(d.x, d.y, 15, 10, d.angle, 0, Math.PI * 2);
+    context.ellipse(0, 0, 24, 14, 0, 0, Math.PI * 2);
     context.fill();
+    context.fillStyle = PALETTE.dogEar;
     context.beginPath();
-    context.arc(d.x + Math.cos(d.angle) * 14, d.y + Math.sin(d.angle) * 14, 6, 0, Math.PI * 2);
+    context.ellipse(24, -6, 9, 6, -0.5, 0, Math.PI * 2);
     context.fill();
-    text('TATER', d.x, d.y + 24, 11, PALETTE.text, 'center');
+    context.fillStyle = '#8a5a38';
+    context.beginPath();
+    context.arc(28, 0, 10, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#171207';
+    context.beginPath();
+    context.arc(36, -2, 3, 0, Math.PI * 2);
+    context.arc(30, -4, 2, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#e5534b';
+    context.beginPath();
+    context.arc(34, 6, 3, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#c93a2e';
+    context.lineWidth = 4;
+    context.beginPath();
+    context.moveTo(16, -10);
+    context.lineTo(16, 10);
+    context.stroke();
+    context.strokeStyle = PALETTE.dog;
+    context.lineWidth = 4;
+    for (const lx of [-14, -6, 6, 14]) {
+      context.beginPath();
+      context.moveTo(lx, 10);
+      context.lineTo(lx, 17);
+      context.stroke();
+    }
+    context.restore();
+    text('TATER', d.x, d.y + 32, 12, PALETTE.text, 'center');
   }
 
   function drawTopHud(state, memory, clock) {
@@ -626,7 +944,9 @@ export function createRenderer(canvas) {
       context.beginPath();
       context.arc(mapX + spot.x * sx, mapY + spot.y * sy, 5, 0, Math.PI * 2);
       context.fill();
-      if (watched) text('✕', mapX + spot.x * sx, mapY + spot.y * sy - 10, 14, PALETTE.red, 'center');
+      // v5 (review watch W3): a watched dot gets its label on the map, not just
+      // a bare red ✕ — the learning system must read without the field shot.
+      if (watched) text('✕ WATCHED — TATER GUARDS IT', mapX + spot.x * sx, mapY + spot.y * sy - 14, 13, PALETTE.red, 'center');
     }
     text('ROUTES LEARNED ' + memory.routesLearned.size + '/6', FIELD.width / 2, mapY + mapH + 26, 16, PALETTE.text, 'center');
     // Two route cards.
@@ -652,12 +972,15 @@ export function createRenderer(canvas) {
     const escaped = memory.result && memory.result.escaped;
     const title = escaped ? 'ESCAPED ON LOOP ' + memory.loopsEscaped + '!' : 'CAUGHT FOR DINNER';
     const routeNames = [...memory.routesLearned].map((id) => ROUTES[id - 1].name);
+    // v5: never advertise a zero stat — CORN PECKED 0 is dropped entirely
+    // (review minor #2); the line only appears when corn was actually pecked.
+    const cornLine = memory.corn > 0 ? '  ·  CORN PECKED ' + memory.corn : '';
     const lines = [
       'GRADE ' + (memory.grade || '—') + '  ·  SCORE ' + memory.score.toLocaleString('en-US'),
       'ROUTES LEARNED ' + memory.routesLearned.size + '/6',
       routeNames.slice(0, 3).join(' · '),
       routeNames.slice(3).join(' · '),
-      'CLOSE CALLS ' + memory.closeCallsTotal + '  ·  CORN PECKED ' + memory.corn + '  ·  FEATHERS ' + state.feathers + '/3',
+      'CLOSE CALLS ' + memory.closeCallsTotal + cornLine + '  ·  FEATHERS ' + state.feathers + '/3',
       escaped ? 'Holt is still out there, chalking your routes. Run it again — he remembers.' : 'Holt serves dinner at 4:00 sharp. Learn the farm and run it again.',
       best > 0 ? 'BEST ' + best.toLocaleString('en-US') : '',
     ].filter((line) => line !== '');
