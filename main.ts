@@ -45,4 +45,5 @@ writeFileSync(
 // are staged by game/src/shots.js through ?shot=start|plan|play|end with a fixed seed, so
 // the cover is the same frame the judge sees every run. The game itself needs no build
 // step and no network: plain ES modules under game/, playable offline in a desktop browser.
+// v5 art note: render.js draws real figures now (turkey fan tail, farmer, brick oven, wide carving knife, straw haystacks) — the v4 schematic shapes are gone.
 
